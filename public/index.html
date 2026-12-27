@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>线上共读阅览室</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #1a1410; color: #f3e9d8; overflow: hidden;
+    width: 100vw; height: 100vh;
+  }
+  #app { position: relative; width: 100%; height: 100%; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(20, 15, 10, 0.85); z-index: 20; backdrop-filter: blur(4px);
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    background: #2b2118; border: 1px solid #5a4632; border-radius: 14px;
+    padding: 22px; width: 90%; max-width: 420px; box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+  }
+  .panel h2 { margin: 0 0 14px; font-size: 18px; color: #ffd9a0; }
+  .panel label { display: block; font-size: 13px; color: #c9b699; margin: 12px 0 5px; }
+  .panel input, .panel select {
+    width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #6b5338;
+    background: #1e1710; color: #f3e9d8; font-size: 15px;
+  }
+  .panel button {
+    margin-top: 16px; width: 100%; padding: 11px; border-radius: 9px; border: none;
+    background: #b87a3a; color: #1a1208; font-weight: 700; font-size: 15px; cursor: pointer;
+  }
+  .panel button:hover { background: #d18f48; }
+
+  .hud {
+    position: absolute; top: 12px; left: 12px; right: 12px; display: flex;
+    justify-content: space-between; pointer-events: none; z-index: 10;
+  }
+  .hud-box {
+    background: rgba(28, 21, 14, 0.82); border: 1px solid #4e3c2a; border-radius: 10px;
+    padding: 8px 12px; font-size: 13px; pointer-events: auto;
+  }
+  .hud-box b { color: #ffd9a0; }
+
+  .controls {
+    position: absolute; bottom: 14px; left: 14px; right: 14px; z-index: 10;
+    background: rgba(28, 21, 14, 0.9); border: 1px solid #4e3c2a; border-radius: 12px;
+    padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+  .controls input { flex: 1; min-width: 160px; padding: 9px 10px; border-radius: 8px; border: 1px solid #6b5338; background: #1e1710; color: #f3e9d8; font-size: 14px; }
+  .controls button { padding: 9px 14px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-read { background: #b87a3a; color: #1a1208; }
+  .btn-stop { background: #a84332; color: #fff; }
+  .btn-seat { background: #6b5338; color: #f3e9d8; }
+  .btn-name { background: #4a6b4e; color: #fff; }
+
+  .book-list {
+    position: absolute; right: 12px; top: 66px; width: 190px; max-height: 35vh; overflow-y: auto;
+    background: rgba(28, 21, 14, 0.82); border: 1px solid #4e3c2a; border-radius: 10px;
+    padding: 10px; font-size: 12px; z-index: 9;
+  }
+  .book-list h4 { margin: 0 0 6px; color: #ffd9a0; font-size: 12px; }
+  .book-list div { padding: 3px 0; color: #d8c6ab; border-bottom: 1px dashed #3d2f20; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+
+  <div class="overlay" id="entryOverlay">
+    <div class="panel">
+      <h2>进入线上阅览室</h2>
+      <label>你的名字</label>
+      <input id="nameInput" placeholder="比如：小明" maxlength="12">
+      <label>选择语言分馆</label>
+      <select id="langSelect">
+        <option value="zh">中文馆</option>
+        <option value="en">English 馆</option>
+        <option value="ja">日本語館</option>
+        <option value="ko">한국어馆</option>
+        <option value="fr">Français 馆</option>
+        <option value="de">Deutsch 馆</option>
+        <option value="es">Español 馆</option>
+        <option value="ru">Русский 馆</option>
+        <option value="ar">العربية 馆</option>
+      </select>
+      <label>选择角色形象</label>
+      <select id="avatarSelect">
+        <option value="reader1">读者 A（暖棕）</option>
+        <option value="reader2">读者 B（墨绿）</option>
+        <option value="reader3">读者 C（藏蓝）</option>
+        <option value="reader4">读者 D（酒红）</option>
+      </select>
+      <button id="enterBtn">走进阅览室</button>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="hud-box" id="statusBox">正在连接...</div>
+    <div class="hud-box" id="totalBox">全馆累计：<b>0</b> 分钟</div>
+  </div>
+
+  <div class="book-list" id="bookList">
+    <h4>累积书单</h4>
+    <div id="booksContent">暂无</div>
+  </div>
+
+  <div class="controls" id="controls" style="display:none;">
+    <input id="bookInput" placeholder="输入你正在读的书名">
+    <button class="btn-read" id="readBtn">开始阅读</button>
+    <button class="btn-stop" id="stopBtn" style="display:none;">结束阅读</button>
+    <button class="btn-seat" id="seatBtn">随机找座</button>
+    <button class="btn-name" id="nameBtn">改名</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const socket = io();
+let currentLang = null;
+let myId = null;
+let mySeatId = null;
+let isReading = false;
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1410);
+scene.fog = new THREE.Fog(0x1a1410, 18, 38);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(0, 8, 12);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.5, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2.2;
+controls.minDistance = 4;
+controls.maxDistance = 22;
+
+// 灯光：温暖阅览室氛围
+const ambient = new THREE.AmbientLight(0xffd9a0, 0.35);
+scene.add(ambient);
+
+const hemi = new THREE.HemisphereLight(0xffe4b8, 0x2a1f14, 0.5);
+scene.add(hemi);
+
+const keyLight = new THREE.DirectionalLight(0xffc87a, 1.1);
+keyLight.position.set(6, 12, 8);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.left = -14;
+keyLight.shadow.camera.right = 14;
+keyLight.shadow.camera.top = 14;
+keyLight.shadow.camera.bottom = -14;
+scene.add(keyLight);
+
+// 房间地板
+const floorGeo = new THREE.PlaneGeometry(28, 22);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x4a3624, roughness: 0.85 });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// 墙
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 });
+const backWall = new THREE.Mesh(new THREE.BoxGeometry(28, 7, 0.4), wallMat);
+backWall.position.set(0, 3.5, -11);
+backWall.receiveShadow = true;
+scene.add(backWall);
+
+const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 22), wallMat);
+leftWall.position.set(-14, 3.5, 0);
+scene.add(leftWall);
+
+const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, 22), wallMat);
+rightWall.position.set(14, 3.5, 0);
+scene.add(rightWall);
+
+// 书架（靠后墙）
+const shelfMat = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.8 });
+const bookColors = [0x8b3a2e, 0x3e5c4b, 0x3b4d6b, 0x8a6a2f, 0x6b3f5a, 0xa05a3a];
+for (let i = 0; i < 5; i++) {
+  const shelf = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.2, 0.6), shelfMat);
+  frame.position.y = 2.1;
+  frame.castShadow = true;
+  shelf.add(frame);
+
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 8; col++) {
+      const b = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.6 + Math.random() * 0.2, 0.35),
+        new THREE.MeshStandardMaterial({ color: bookColors[(row + col + i) % bookColors.length], roughness: 0.7 })
+      );
+      b.position.set(-1.3 + col * 0.35, 0.6 + row * 0.9, 0.35);
+      shelf.add(b);
+    }
+  }
+  shelf.position.set(-8 + i * 4, 0, -10.3);
+  scene.add(shelf);
+}
+
+// 阅览桌 + 椅子（3 排，每排若干座位）
+const tableMat = new THREE.MeshStandardMaterial({ color: 0x5a3e28, roughness: 0.75 });
+const chairMat = new THREE.MeshStandardMaterial({ color: 0x6b4a30, roughness: 0.8 });
+const lampShadeMat = new THREE.MeshStandardMaterial({ color: 0x2f6b4f, roughness: 0.4, emissive: 0x1a3d2c });
+
+const seatPositions = [];
+const rows = 4;
+const cols = 6;
+
+for (let r = 0; r < rows; r++) {
+  const z = -6 + r * 4.2;
+  // 每排一张长桌
+  const table = new THREE.Mesh(new THREE.BoxGeometry(15, 0.25, 1.4), tableMat);
+  table.position.set(0, 1.0, z);
+  table.castShadow = true;
+  table.receiveShadow = true;
+  scene.add(table);
+
+  // 桌腿
+  [-7, 7].forEach(x => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.0, 1.2), tableMat);
+    leg.position.set(x, 0.5, z);
+    leg.castShadow = true;
+    scene.add(leg);
+  });
+
+  // 每张桌配 6 个座位（左右各 3 个）
+  for (let c = 0; c < cols; c++) {
+    const x = -5.5 + c * 2.2;
+    seatPositions.push({ x, z: z + 1.15 });
+
+    // 椅子
+    const chair = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.7), chairMat);
+    seat.position.y = 0.55;
+    seat.castShadow = true;
+    chair.add(seat);
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.1), chairMat);
+    back.position.set(0, 0.95, 0.3);
+    back.castShadow = true;
+    chair.add(back);
+
+    [-0.28, 0.28].forEach(dx => {
+      [-0.28, 0.28].forEach(dz => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.08), chairMat);
+        leg.position.set(dx, 0.275, dz);
+        chair.add(leg);
+      });
+    });
+
+    chair.position.set(x, 0, z + 1.15);
+    scene.add(chair);
+
+    // 台灯（每两个座位一盏）
+    if (c % 2 === 0) {
+      const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0xb08a4a, metalness: 0.6, roughness: 0.3 }));
+      lampBase.position.set(x + 1.1, 1.18, z);
+      scene.add(lampBase);
+
+      const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.3, 16, 1, true), lampShadeMat);
+      lampShade.position.set(x + 1.1, 1.48, z);
+      scene.add(lampShade);
+
+      const point = new THREE.PointLight(0xffb85c, 1.2, 6, 2);
+      point.position.set(x + 1.1, 1.45, z);
+      scene.add(point);
+    }
+  }
+}
+
+// 角色容器
+const userMeshes = new Map();
+
+const avatarColors = {
+  reader1: 0x8b5a3c,
+  reader2: 0x3e5c4b,
+  reader3: 0x3b4d6b,
+  reader4: 0x8a3a3a
+};
+
+function makeLabelSprite(text) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(20,15,10,0.75)';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = '#ffd9a0';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text.slice(0, 10), 128, 32);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.2, 0.55, 1);
+  return sprite;
+}
+
+function makeAvatar(avatarKey) {
+  const color = avatarColors[avatarKey] || 0x8b5a3c;
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.35, 1.1, 12),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.8 })
+  );
+  body.position.y = 0.75;
+  body.castShadow = true;
+  group.add(body);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xe8c39e, roughness: 0.7 })
+  );
+  head.position.y = 1.55;
+  head.castShadow = true;
+  group.add(head);
+
+  // 手里的书（可点击）
+  const book = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.08, 0.28),
+    new THREE.MeshStandardMaterial({ color: 0xf0e2c8, roughness: 0.6 })
+  );
+  book.position.set(0, 1.0, 0.35);
+  book.name = 'bookMesh';
+  group.add(book);
+
+  return group;
+}
+
+function updateUsers(users) {
+  const seen = new Set();
+  users.forEach(u => {
+    seen.add(u.id);
+    let obj = userMeshes.get(u.id);
+    if (!obj) {
+      obj = makeAvatar(u.avatar);
+      const label = makeLabelSprite(u.name);
+      label.position.y = 2.15;
+      label.name = 'nameLabel';
+      obj.add(label);
+      obj.userData = { id: u.id, seatId: u.seatId };
+      scene.add(obj);
+      userMeshes.set(u.id, obj);
+    }
+
+    // 更新名字标签
+    const oldLabel = obj.getObjectByName('nameLabel');
+    if (oldLabel) {
+      obj.remove(oldLabel);
+      oldLabel.material.map.dispose();
+      oldLabel.material.dispose();
+    }
+    const newLabel = makeLabelSprite(u.name);
+    newLabel.position.y = 2.15;
+    newLabel.name = 'nameLabel';
+    obj.add(newLabel);
+
+    // 位置：坐座位或自由位置
+    if (u.seatId !== null && seatPositions[u.seatId]) {
+      const p = seatPositions[u.seatId];
+      obj.position.set(p.x, 0, p.z - 0.15);
+      obj.rotation.y = Math.PI;
+    } else {
+      obj.position.set(u.x || 0, 0, u.z || 4);
+    }
+
+    // 书本显示：正在读就稍微抬起来一点
+    const bookMesh = obj.getObjectByName('bookMesh');
+    if (bookMesh) {
+      bookMesh.visible = !!u.book;
+    }
+  });
+
+  // 移除离开的人
+  for (const [id, obj] of userMeshes.entries()) {
+    if (!seen.has(id)) {
+      scene.remove(obj);
+      userMeshes.delete(id);
+    }
+  }
+}
+
+function updateHUD(data) {
+  const status = document.getElementById('statusBox');
+  status.innerHTML = `在线：<b>${data.users.length}</b> 人 · 语言馆：<b>${currentLang}</b>`;
+  document.getElementById('totalBox').innerHTML = `全馆累计：<b>${data.totalMinutes}</b> 分钟`;
+  const booksEl = document.getElementById('booksContent');
+  if (data.books.length === 0) {
+    booksEl.textContent = '暂无';
+  } else {
+    booksEl.innerHTML = data.books.map(b => `<div>《${b}》</div>`).join('');
+  }
+}
+
+// 点击角色面前的书，显示书名
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+renderer.domElement.addEventListener('click', (e) => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const meshes = [];
+  userMeshes.forEach(obj => {
+    const b = obj.getObjectByName('bookMesh');
+    if (b && b.visible) meshes.push(b);
+  });
+  const hits = raycaster.intersectObjects(meshes, false);
+  if (hits.length > 0) {
+    let parent = hits[0].object;
+    while (parent.parent && !userMeshes.has(parent.userData?.id)) {
+      parent = parent.parent;
+      if (parent.userData?.id) break;
+    }
+  }
+});
+
+socket.on('room', (data) => {
+  myId = socket.id;
+  updateUsers(data.users);
+  updateHUD(data);
+});
+
+// 进入房间
+document.getElementById('enterBtn').addEventListener('click', () => {
+  const name = document.getElementById('nameInput').value.trim() || '匿名读者';
+  const lang = document.getElementById('langSelect').value;
+  const avatar = document.getElementById('avatarSelect').value;
+  localStorage.setItem('readerName', name);
+  localStorage.setItem('readerLang', lang);
+  localStorage.setItem('readerAvatar', avatar);
+  currentLang = lang;
+  socket.emit('join', { lang, name, avatar });
+  document.getElementById('entryOverlay').classList.add('hidden');
+  document.getElementById('controls').style.display = 'flex';
+});
+
+// 预填上次名字
+const savedName = localStorage.getItem('readerName');
+if (savedName) document.getElementById('nameInput').value = savedName;
+const savedLang = localStorage.getItem('readerLang');
+if (savedLang) document.getElementById('langSelect').value = savedLang;
+const savedAvatar = localStorage.getItem('readerAvatar');
+if (savedAvatar) document.getElementById('avatarSelect').value = savedAvatar;
+
+// 开始阅读
+document.getElementById('readBtn').addEventListener('click', () => {
+  const book = document.getElementById('bookInput').value.trim();
+  if (!book) return alert('先输入书名');
+  socket.emit('startReading', { book });
+  isReading = true;
+  document.getElementById('readBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = 'inline-block';
+});
+
+// 结束阅读
+document.getElementById('stopBtn').addEventListener('click', () => {
+  socket.emit('stopReading');
+  isReading = false;
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('readBtn').style.display = 'inline-block';
+});
+
+// 随机找座
+document.getElementById('seatBtn').addEventListener('click', () => {
+  const free = [];
+  for (let i = 0; i < seatPositions.length; i++) free.push(i);
+  const idx = Math.floor(Math.random() * free.length);
+  socket.emit('sit', { seatId: idx });
+});
+
+// 改名
+document.getElementById('nameBtn').addEventListener('click', () => {
+  const newName = prompt('输入新名字：');
+  if (newName && newName.trim()) {
+    localStorage.setItem('readerName', newName.trim());
+    socket.emit('rename', { name: newName.trim() });
+  }
+});
+
+// 动画循环
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

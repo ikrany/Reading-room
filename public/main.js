@@ -17,6 +17,7 @@ const socket = io({
 let currentLang = localStorage.getItem('readerLang') || 'en';
 let selectedAvatar = localStorage.getItem('readerAvatar') || 'reader1';
 let latestUsers = [];
+let isAdmin = false;
 
 const { renderer, scene, camera, controls, seatPositions, avatarDefs, applyHallStyle, ensureSeats } = createRoom();
 const userMeshes = new Map();
@@ -72,21 +73,66 @@ function updateUsers(users) {
   }
 }
 
+function renderBookList(books) {
+  const booksEl = document.getElementById('booksContent');
+  if (!books || !books.length) {
+    booksEl.textContent = getText().none;
+    return;
+  }
+  booksEl.innerHTML = '';
+  books.forEach(b => {
+    const row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.justifyContent = 'space-between';
+    row.style.alignItems = 'center';
+    row.style.gap = '6px';
+
+    const span = document.createElement('span');
+    span.textContent = `《${b}》`;
+    span.style.flex = '1';
+    row.appendChild(span);
+
+    if (isAdmin) {
+      const editBtn = document.createElement('button');
+      editBtn.textContent = '✏️';
+      editBtn.style.cssText = 'background:none;border:none;color:#ffd9a0;cursor:pointer;font-size:12px;';
+      editBtn.onclick = () => {
+        const nb = prompt('修改书名：', b);
+        if (nb && nb.trim()) socket.emit('editBook', { oldBook: b, newBook: nb.trim() });
+      };
+      row.appendChild(editBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.textContent = '🗑️';
+      delBtn.style.cssText = 'background:none;border:none;color:#ff9a8a;cursor:pointer;font-size:12px;';
+      delBtn.onclick = () => {
+        if (confirm(`删除《${b}》？`)) socket.emit('deleteBook', { book: b });
+      };
+      row.appendChild(delBtn);
+    }
+    booksEl.appendChild(row);
+  });
+}
+
 function updateHUD(data) {
   const t = getText();
   document.getElementById('statusBox').innerHTML =
     `🔁 ${t.online}: <b>${data.users.length}</b> · ${t.hall}: <b>${LANG_NAMES[currentLang] || currentLang}</b>`;
   document.getElementById('totalMinutes').textContent = `${data.totalMinutes} ${t.min}`;
-  const booksEl = document.getElementById('booksContent');
-  booksEl.innerHTML = data.books.length
-    ? data.books.map(b => `<div>《${b}》</div>`).join('')
-    : t.none;
+  renderBookList(data.books);
 }
 
 socket.on('room', data => {
+  isAdmin = !!data.isAdmin;
   updateUsers(data.users);
   ensureSeats(data.users.length);
   updateHUD(data);
+
+  const statsToggle = document.getElementById('statsToggle');
+  if (statsToggle) {
+    const t = getText();
+    statsToggle.textContent = isAdmin ? `${t.stats} 🛡️` : t.stats;
+  }
 
   const me = data.users.find(u => u.id === clientId);
   if (me && me.startedAt) {
@@ -96,6 +142,10 @@ socket.on('room', data => {
     document.getElementById('readBtn').style.display = 'inline-block';
     document.getElementById('stopBtn').style.display = 'none';
   }
+});
+
+socket.on('bookRejected', () => {
+  alert(currentLang === 'zh' ? '书名包含不当内容，请修改' : 'Book title contains inappropriate content, please change it.');
 });
 
 const raycaster = new THREE.Raycaster();
@@ -300,7 +350,14 @@ statusBox.addEventListener('click', () => {
 
   const closeBtn = document.createElement('button');
   closeBtn.textContent = '×';
-  closeBtn.style.cssText = 'margin-top:10px;width:100%;padding:8px;border-radius:8px;border:none;background:#6b5338;color:#f7ecd8;cursor:pointer;';
+  closeBtn.style.marginTop = '10px';
+  closeBtn.style.width = '100%';
+  closeBtn.style.padding = '8px';
+  closeBtn.style.borderRadius = '8px';
+  closeBtn.style.border = 'none';
+  closeBtn.style.background = '#6b5338';
+  closeBtn.style.color = '#f7ecd8';
+  closeBtn.style.cursor = 'pointer';
   closeBtn.addEventListener('click', () => modal.remove());
   panel.appendChild(closeBtn);
 

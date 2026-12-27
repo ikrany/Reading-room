@@ -47,8 +47,7 @@ export function createRoom() {
 
   const ambient = new THREE.AmbientLight(0xfff1dc, 1.05);
   scene.add(ambient);
-  const hemi = new THREE.HemisphereLight(0xfff8e8, 0x6a5030, 1.0);
-  scene.add(hemi);
+  scene.add(new THREE.HemisphereLight(0xfff8e8, 0x6a5030, 1.0));
   const key = new THREE.DirectionalLight(0xffe4b8, 1.8);
   key.position.set(9, 18, 12);
   key.castShadow = true;
@@ -72,19 +71,15 @@ export function createRoom() {
 
   const bookColors = [0xb04a3a, 0x4e7a5b, 0x4b6d9b, 0xb08a3f, 0x8b4f7a, 0xc06a4a, 0x5a8a7a];
   const shelfMat = new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.8 });
-  const shelfBooks = [];
   for (let i = 0; i < 6; i++) {
     const shelf = new THREE.Group();
     const frame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 4.8, 0.6), shelfMat);
     frame.position.y = 2.4; frame.castShadow = true; shelf.add(frame);
-    for (let row = 0; row < 4; row++) {
-      for (let col = 0; col < 9; col++) {
-        const bookMat = new THREE.MeshStandardMaterial({ color: bookColors[(row + col + i) % bookColors.length], roughness: 0.7 });
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.6 + Math.random() * 0.2, 0.35), bookMat);
-        b.position.set(-1.55 + col * 0.37, 0.65 + row * 1.0, 0.36);
-        shelf.add(b);
-        shelfBooks.push(bookMat);
-      }
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 9; col++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.6 + Math.random() * 0.2, 0.35),
+        new THREE.MeshStandardMaterial({ color: bookColors[(row + col + i) % bookColors.length], roughness: 0.7 }));
+      b.position.set(-1.55 + col * 0.37, 0.65 + row * 1.0, 0.36);
+      shelf.add(b);
     }
     shelf.position.set(-12.5 + i * 5, 0, -12.3);
     scene.add(shelf);
@@ -148,6 +143,264 @@ export function createRoom() {
     }
   }
 
+  // 每个分馆的文化装饰组
+  const decoGroups = {};
+
+  function makeFrameArt(color1, color2) {
+    const g = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.12), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.7 }));
+    g.add(frame);
+    const canvas = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.1), new THREE.MeshStandardMaterial({ color: color1, roughness: 0.8 }));
+    canvas.position.z = 0.07;
+    g.add(canvas);
+    const inner = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.6), new THREE.MeshStandardMaterial({ color: color2, roughness: 0.8 }));
+    inner.position.z = 0.08;
+    g.add(inner);
+    return g;
+  }
+
+  // 中文：水墨挂画 + 红灯笼
+  {
+    const g = new THREE.Group();
+    [-7, 7].forEach(x => {
+      const art = makeFrameArt(0xe8dfc8, 0x2a2a2a);
+      art.position.set(x, 5.2, -12.7);
+      g.add(art);
+    });
+    [-3, 3].forEach(x => {
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xc0302a, emissive: 0x7a1510, emissiveIntensity: 0.8 }));
+      lantern.scale.set(1, 0.85, 1);
+      lantern.position.set(x, 5.6, 3);
+      g.add(lantern);
+      const pl = new THREE.PointLight(0xff6a4a, 0.6, 8, 2);
+      pl.position.set(x, 5.4, 3);
+      g.add(pl);
+    });
+    decoGroups.zh = g;
+  }
+
+  // 日语：屏风 + 纸灯笼
+  {
+    const g = new THREE.Group();
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(4, 2.8, 0.12), new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: 0.9 }));
+    screen.position.set(0, 2.6, -12.6);
+    g.add(screen);
+    for (let i = -2; i <= 2; i++) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.8, 0.14), new THREE.MeshStandardMaterial({ color: 0x3a2a1a }));
+      line.position.set(i * 0.8, 2.6, -12.55);
+      g.add(line);
+    }
+    [-5, 5].forEach(x => {
+      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.55, 16),
+        new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffd890, emissiveIntensity: 0.9 }));
+      lantern.position.set(x, 5.2, 2);
+      g.add(lantern);
+    });
+    decoGroups.ja = g;
+  }
+
+  // 韩语：韩纸窗 + 低矮屏风
+  {
+    const g = new THREE.Group();
+    [-7, 7].forEach(x => {
+      const paper = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6), new THREE.MeshStandardMaterial({ color: 0xf5ecd8, emissive: 0xe8d8b0, emissiveIntensity: 0.5 }));
+      paper.position.set(x, 4.2, -12.6);
+      g.add(paper);
+    });
+    const low = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.4, 0.15), new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.8 }));
+    low.position.set(0, 1.2, 8.5);
+    g.add(low);
+    decoGroups.ko = g;
+  }
+
+  // 英语：壁炉 + 挂画
+  {
+    const g = new THREE.Group();
+    const hearth = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.4, 0.5), new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 0.9 }));
+    hearth.position.set(-12, 1.2, 0);
+    g.add(hearth);
+    const fire = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 0.1), new THREE.MeshStandardMaterial({ color: 0xff8a3a, emissive: 0xff6a1a, emissiveIntensity: 1.2 }));
+    fire.position.set(-11.7, 0.8, 0.3);
+    g.add(fire);
+    const fl = new THREE.PointLight(0xff8a3a, 1.2, 10, 2);
+    fl.position.set(-11.5, 1.2, 0.8);
+    g.add(fl);
+    [-6, 6].forEach(x => {
+      const art = makeFrameArt(0x5a7a5a, 0x2a3a2a);
+      art.position.set(x, 5.2, -12.7);
+      g.add(art);
+    });
+    decoGroups.en = g;
+  }
+
+  // 法语：拱窗 + 金色吊灯
+  {
+    const g = new THREE.Group();
+    [-7, 7].forEach(x => {
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.2, 24, 1, false, 0, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffe0a0, emissiveIntensity: 0.8 }));
+      arch.rotation.z = Math.PI / 2;
+      arch.rotation.y = Math.PI / 2;
+      arch.position.set(x, 4.8, -12.6);
+      g.add(arch);
+    });
+    const chandelier = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.08, 8, 24),
+      new THREE.MeshStandardMaterial({ color: 0xd8b04a, metalness: 0.8, roughness: 0.3 }));
+    chandelier.rotation.x = Math.PI / 2;
+    chandelier.position.set(0, 5.6, 0);
+    g.add(chandelier);
+    decoGroups.fr = g;
+  }
+
+  // 德语：厚重木梁 + 挂画
+  {
+    const g = new THREE.Group();
+    [-8, 0, 8].forEach(x => {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6.5, 0.4), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 }));
+      beam.position.set(x, 3.25, -12.5);
+      g.add(beam);
+    });
+    const art = makeFrameArt(0x7a6a4a, 0x3a2a1a);
+    art.position.set(0, 5.0, -12.6);
+    g.add(art);
+    decoGroups.de = g;
+  }
+
+  // 西语：拱门 + 铁艺灯
+  {
+    const g = new THREE.Group();
+    [-8, 8].forEach(x => {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.18, 10, 24, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0xc8a070, roughness: 0.8 }));
+      arch.position.set(x, 4.0, -12.2);
+      g.add(arch);
+    });
+    decoGroups.es = g;
+  }
+
+  // 俄语：墨绿墙裙 + 黄铜烛台
+  {
+    const g = new THREE.Group();
+    const wainscot = new THREE.Mesh(new THREE.BoxGeometry(30, 2.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x3e5a4a, roughness: 0.8 }));
+    wainscot.position.set(0, 1.1, -12.75);
+    g.add(wainscot);
+    [-4, 4].forEach(x => {
+      const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.6, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffd890, emissiveIntensity: 0.8 }));
+      candle.position.set(x, 5.2, 2);
+      g.add(candle);
+    });
+    decoGroups.ru = g;
+  }
+
+  // 阿拉伯：拱形壁龛 + 金色灯笼
+  {
+    const g = new THREE.Group();
+    [-6, 6].forEach(x => {
+      const niche = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.6, 0.3), new THREE.MeshStandardMaterial({ color: 0x7a5a32, roughness: 0.8 }));
+      niche.position.set(x, 3.4, -12.6);
+      g.add(niche);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.6), new THREE.MeshStandardMaterial({ color: 0xffd890, emissive: 0xffb850, emissiveIntensity: 0.9 }));
+      glow.position.set(x, 3.4, -12.4);
+      g.add(glow);
+    });
+    [-4, 0, 4].forEach(x => {
+      const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.32),
+        new THREE.MeshStandardMaterial({ color: 0xffc050, emissive: 0xffa020, emissiveIntensity: 1.0, metalness: 0.5 }));
+      lantern.position.set(x, 5.4, 2);
+      g.add(lantern);
+    });
+    decoGroups.ar = g;
+  }
+
+  // 北欧（sv/no/da/fi）：极简木条 + 冷光
+  ['sv', 'no', 'da', 'fi'].forEach(lang => {
+    const g = new THREE.Group();
+    [-6, 6].forEach(x => {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.12, 5, 0.12), new THREE.MeshStandardMaterial({ color: 0xd8c8a8, roughness: 0.8 }));
+      slat.position.set(x, 2.5, -12.6);
+      g.add(slat);
+    });
+    decoGroups[lang] = g;
+  });
+
+  // 意大利/葡萄牙/荷兰：油画框 + 陶罐
+  ['it', 'pt', 'nl'].forEach(lang => {
+    const g = new THREE.Group();
+    const art = makeFrameArt(0x9a5a3a, 0x3a2a1a);
+    art.position.set(0, 5.0, -12.6);
+    g.add(art);
+    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.8, 12),
+      new THREE.MeshStandardMaterial({ color: 0xb06a3a, roughness: 0.8 }));
+    vase.position.set(9, 0.4, -10);
+    g.add(vase);
+    decoGroups[lang] = g;
+  });
+
+  // 波兰/捷克：彩色玻璃窗
+  ['pl', 'cs'].forEach(lang => {
+    const g = new THREE.Group();
+    [-7, 7].forEach(x => {
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.6),
+        new THREE.MeshStandardMaterial({ color: 0x7a9ac8, emissive: 0x4a6a9a, emissiveIntensity: 0.6 }));
+      glass.position.set(x, 4.4, -12.6);
+      g.add(glass);
+    });
+    decoGroups[lang] = g;
+  });
+
+  // 希伯来：石墙 + 烛台
+  {
+    const g = new THREE.Group();
+    const stone = new THREE.Mesh(new THREE.BoxGeometry(30, 1.8, 0.2), new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: 0.95 }));
+    stone.position.set(0, 0.9, -12.75);
+    g.add(stone);
+    [-3, 0, 3].forEach(x => {
+      const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.5, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffd890, emissiveIntensity: 0.9 }));
+      candle.position.set(x, 5.2, 2);
+      g.add(candle);
+    });
+    decoGroups.he = g;
+  }
+
+  // 印地语：彩色织物挂毯 + 铜灯
+  {
+    const g = new THREE.Group();
+    const tapestry = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.4),
+      new THREE.MeshStandardMaterial({ color: 0xc05a2a, roughness: 0.9 }));
+    tapestry.position.set(0, 4.6, -12.55);
+    g.add(tapestry);
+    const border = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0xd8b04a, metalness: 0.6, roughness: 0.4 }));
+    border.position.set(0, 3.5, -12.5);
+    g.add(border);
+    decoGroups.hi = g;
+  }
+
+  // 土耳其：彩色玻璃灯 + 挂毯
+  {
+    const g = new THREE.Group();
+    [-4, 0, 4].forEach(x => {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xd85a3a, emissive: 0xc03a1a, emissiveIntensity: 0.9 }));
+      lamp.position.set(x, 5.4, 2);
+      g.add(lamp);
+    });
+    const rug2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5),
+      new THREE.MeshStandardMaterial({ color: 0x8a2a2a, roughness: 0.95 }));
+    rug2.rotation.x = -Math.PI / 2;
+    rug2.position.set(0, 0.02, 6);
+    g.add(rug2);
+    decoGroups.tr = g;
+  }
+
+  Object.values(decoGroups).forEach(g => {
+    g.visible = false;
+    scene.add(g);
+  });
+
   const avatarDefs = {
     reader1: { top: 0xa05a3a, bottom: 0x3a2a1a, hair: 0x2a1a10, skin: 0xf0c8a0 },
     reader2: { top: 0x3e7a58, bottom: 0x2a2418, hair: 0x1a1a1a, skin: 0xe8bc90 },
@@ -171,6 +424,10 @@ export function createRoom() {
     deskLights.forEach(l => { l.color.setHex(s.lamp); });
     const shadeEmissive = new THREE.Color(s.lamp).multiplyScalar(0.55);
     lampShadeMat.emissive.copy(shadeEmissive);
+
+    Object.entries(decoGroups).forEach(([code, group]) => {
+      group.visible = (code === lang);
+    });
   }
 
   return { renderer, scene, camera, controls, seatPositions, avatarDefs, applyHallStyle };

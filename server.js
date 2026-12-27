@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const fs = require('fs');
 
 const app = express();
 const server = http.createServer(app);
@@ -16,6 +17,93 @@ const LANGUAGES = [
 ];
 
 const OFFLINE_END_MS = 2 * 60 * 60 * 1000;
+
+// ---------- 多语言黑名单 ----------
+let Mohazab, createGuard;
+try {
+  const moh = require('mohazab');
+  Mohazab = moh.Mohazab || moh.default || moh;
+} catch (e) {
+  console.warn('mohazab not installed, skipping');
+}
+try {
+  const sg = require('slurguard');
+  createGuard = sg.createGuard;
+} catch (e) {
+  console.warn('slurguard not installed, skipping');
+}
+
+// 中文专用词库（可选）：如果你把 Sensitive-lexicon 的 txt 放到项目根目录
+let zhBadWords = [];
+try {
+  const txt = fs.readFileSync(path.join(__dirname, 'sensitive-lexicon.txt'), 'utf8');
+  zhBadWords = txt.split('\n').map(w => w.trim()).filter(Boolean);
+} catch (e) {
+  console.warn('sensitive-lexicon.txt not found, skipping zh extra list');
+}
+
+// 按语言缓存过滤器，避免每次新建
+const mohCache = new Map();
+const sgCache = new Map();
+
+function getMoh(lang) {
+  if (!Mohazab) return null;
+  if (!mohCache.has(lang)) {
+    try {
+      mohCache.set(lang, new Mohazab({ languages: [lang], minSeverity: 2 }));
+    } catch (e) {
+      mohCache.set(lang, null);
+    }
+  }
+  return mohCache.get(lang);
+}
+
+function getSg(lang) {
+  if (!createGuard) return null;
+  if (!sgCache.has(lang)) {
+    try {
+      sgCache.set(lang, createGuard({ preset: 'standard', locale: lang, maxLength: 64 }));
+    } catch (e) {
+      sgCache.set(lang, null);
+    }
+  }
+  return sgCache.get(lang);
+}
+
+function isBadBook(book, lang) {
+  const text = (book || '').trim();
+  if (!text) return false;
+
+  // 1. 中文专用词库（仅 zh 房间）
+  if (lang === 'zh' && zhBadWords.length) {
+    const lower = text.toLowerCase();
+    for (const w of zhBadWords) {
+      if (lower.includes(w.toLowerCase())) return true;
+    }
+  }
+
+  // 2. mohazab（按语言）
+  const moh = getMoh(lang);
+  if (moh) {
+    try {
+      const r = moh.check ? moh.check(text) : false;
+      if (r === true) return true;
+      if (r && r.matches && r.matches.length) return true;
+    } catch (e) {}
+  }
+
+  // 3. slurguard 兜底
+  const sg = getSg(lang);
+  if (sg) {
+    try {
+      const v = sg.check(text);
+      if (v && v.verdict === 'refuse') return true;
+    } catch (e) {}
+  }
+
+  return false;
+}
+// ---------- 黑名单结束 ----------
 
 const rooms = {};
 LANGUAGES.forEach(lang => {
@@ -48,6 +136,16 @@ function settleReading(room, u, endTime) {
   u.startedAt = null;
   u.state = 'seated';
   room.totalMinutes += mins;
+  u.totalMinutes = (u.totalMinutes || 0) + mins;
+}
+
+function getAdmins(lang) {
+  const room = rooms[lang];
+  const list = Object.values(room.users)
+    .filter(u => (u.totalMinutes || 0) > 0)
+    .sort((a, b) => (b.totalMinutes || 0) - (a.totalMinutes || 0));
+  const limit = list.length >= 10 ? 10 : 3;
+  return new Set(list.slice(0, limit).map(u => u.clientId));
 }
 
 io.on('connection', (socket) => {
@@ -56,7 +154,9 @@ io.on('connection', (socket) => {
 
   function sendSelf() {
     if (!currentLang || !rooms[currentLang]) return;
-    socket.emit('room', roomSnapshot(currentLang));
+    const snap = roomSnapshot(currentLang);
+    snap.isAdmin = getAdmins(currentLang).has(currentClientId);
+    socket.emit('room', snap);
   }
 
   function leaveCurrentRoom() {
@@ -104,7 +204,7 @@ io.on('connection', (socket) => {
     room.users[currentClientId] = {
       clientId: currentClientId, socketId: socket.id, name: name || 'Guest',
       avatar: avatar || 'reader1', book: '', startedAt: null, minutes: 0,
-      seatId, x: 0, z: 4, state: 'seated', offline: false, _timer: null
+      totalMinutes: 0, seatId, x: 0, z: 4, state: 'seated', offline: false, _timer: null
     };
     socket.join(lang);
     sendSelf();
@@ -123,7 +223,7 @@ io.on('connection', (socket) => {
     room.users[currentClientId] = {
       clientId: currentClientId, socketId: socket.id, name: name || 'Guest',
       avatar: avatar || 'reader1', book: '', startedAt: null, minutes: 0,
-      seatId, x: 0, z: 4, state: 'seated', offline: false, _timer: null
+      totalMinutes: 0, seatId, x: 0, z: 4, state: 'seated', offline: false, _timer: null
     };
     currentLang = lang;
     socket.join(lang);
@@ -149,11 +249,20 @@ io.on('connection', (socket) => {
     const room = rooms[currentLang];
     const u = room.users[currentClientId];
     if (!u) return;
-    u.book = (book || '').trim();
+
+    const title = (book || '').trim();
+    if (!title) return;
+
+    if (isBadBook(title, currentLang)) {
+      socket.emit('bookRejected');
+      return;
+    }
+
+    u.book = title;
     u.startedAt = Date.now();
     u.minutes = 0;
     u.state = 'reading';
-    if (u.book) room.books.add(u.book);
+    room.books.add(title);
     sendSelf();
   });
 
@@ -171,6 +280,37 @@ io.on('connection', (socket) => {
     const u = rooms[currentLang].users[currentClientId];
     if (!u) return;
     u.name = (name || '').trim() || 'Guest';
+    sendSelf();
+  });
+
+  socket.on('editBook', ({ oldBook, newBook }) => {
+    if (!currentLang) return;
+    const room = rooms[currentLang];
+    if (!getAdmins(currentLang).has(currentClientId)) return;
+    const next = (newBook || '').trim();
+    if (!next) return;
+    if (isBadBook(next, currentLang)) {
+      socket.emit('bookRejected');
+      return;
+    }
+    if (room.books.has(oldBook)) {
+      room.books.delete(oldBook);
+      room.books.add(next);
+    }
+    Object.values(room.users).forEach(u => {
+      if (u.book === oldBook) u.book = next;
+    });
+    sendSelf();
+  });
+
+  socket.on('deleteBook', ({ book }) => {
+    if (!currentLang) return;
+    const room = rooms[currentLang];
+    if (!getAdmins(currentLang).has(currentClientId)) return;
+    room.books.delete(book);
+    Object.values(room.users).forEach(u => {
+      if (u.book === book) u.book = '';
+    });
     sendSelf();
   });
 

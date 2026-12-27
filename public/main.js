@@ -58,7 +58,18 @@ function updateHUD(data) {
   booksEl.innerHTML = data.books.length ? data.books.map(b => `<div>《${b}》</div>`).join('') : t.none;
 }
 
-socket.on('room', data => { updateUsers(data.users); updateHUD(data); });
+socket.on('room', data => {
+  updateUsers(data.users);
+  updateHUD(data);
+  const me = data.users.find(u => u.id === clientId);
+  if (me && me.startedAt) {
+    document.getElementById('readBtn').style.display = 'none';
+    document.getElementById('stopBtn').style.display = 'inline-block';
+  } else {
+    document.getElementById('readBtn').style.display = 'inline-block';
+    document.getElementById('stopBtn').style.display = 'none';
+  }
+});
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();

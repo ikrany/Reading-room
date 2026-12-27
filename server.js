@@ -17,10 +17,7 @@ LANGUAGES.forEach(lang => {
     users: {},
     totalMinutes: 0,
     books: new Set(),
-    seats: Array.from({ length: 24 }, (_, i) => ({
-      id: i,
-      occupiedBy: null
-    }))
+    seats: Array.from({ length: 24 }, (_, i) => ({ id: i, occupiedBy: null }))
   };
 });
 
@@ -69,21 +66,11 @@ io.on('connection', (socket) => {
       minutes: 0,
       seatId,
       x: 0,
-      z: 0,
-      state: 'idle'
+      z: 4,
+      state: 'seated'
     };
     socket.join(lang);
     broadcast(lang);
-  });
-
-  socket.on('move', ({ x, z, state }) => {
-    if (!currentLang) return;
-    const u = rooms[currentLang].users[socket.id];
-    if (!u) return;
-    u.x = x;
-    u.z = z;
-    u.state = state || u.state;
-    broadcast(currentLang);
   });
 
   socket.on('sit', ({ seatId }) => {
@@ -91,9 +78,7 @@ io.on('connection', (socket) => {
     const room = rooms[currentLang];
     const u = room.users[socket.id];
     if (!u) return;
-    if (u.seatId !== null && room.seats[u.seatId]) {
-      room.seats[u.seatId].occupiedBy = null;
-    }
+    if (u.seatId !== null && room.seats[u.seatId]) room.seats[u.seatId].occupiedBy = null;
     const seat = room.seats[seatId];
     if (!seat || seat.occupiedBy) return;
     seat.occupiedBy = socket.id;
@@ -144,17 +129,12 @@ io.on('connection', (socket) => {
     if (u.startedAt) {
       const mins = Math.max(1, Math.round((Date.now() - u.startedAt) / 60000));
       room.totalMinutes += mins;
-      if (u.book) room.books.add(u.book);
     }
-    if (u.seatId !== null && room.seats[u.seatId]) {
-      room.seats[u.seatId].occupiedBy = null;
-    }
+    if (u.seatId !== null && room.seats[u.seatId]) room.seats[u.seatId].occupiedBy = null;
     delete room.users[socket.id];
     broadcast(currentLang);
   });
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log('Reading room running on port ' + PORT);
-});
+server.listen(PORT, () => console.log('Reading room running on port ' + PORT));

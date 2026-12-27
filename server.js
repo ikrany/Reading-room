@@ -41,11 +41,6 @@ function roomSnapshot(lang) {
   };
 }
 
-function broadcast(lang) {
-  if (!rooms[lang]) return;
-  io.to(lang).emit('room', roomSnapshot(lang));
-}
-
 function settleReading(room, u, endTime) {
   if (!u || !u.startedAt) return;
   const mins = Math.max(1, Math.round((endTime - u.startedAt) / 60000));
@@ -59,6 +54,11 @@ io.on('connection', (socket) => {
   let currentLang = null;
   let currentClientId = null;
 
+  function sendSelf() {
+    if (!currentLang || !rooms[currentLang]) return;
+    socket.emit('room', roomSnapshot(currentLang));
+  }
+
   function leaveCurrentRoom() {
     if (!currentLang) return;
     const oldRoom = rooms[currentLang];
@@ -71,7 +71,6 @@ io.on('connection', (socket) => {
         oldRoom.seats[oldUser.seatId].occupiedBy = null;
       }
       delete oldRoom.users[currentClientId];
-      broadcast(currentLang);
     }
     socket.leave(currentLang);
   }
@@ -94,7 +93,7 @@ io.on('connection', (socket) => {
         existing.seatId = null;
       }
       socket.join(lang);
-      broadcast(lang);
+      sendSelf();
       return;
     }
 
@@ -108,7 +107,7 @@ io.on('connection', (socket) => {
       seatId, x: 0, z: 4, state: 'seated', offline: false, _timer: null
     };
     socket.join(lang);
-    broadcast(lang);
+    sendSelf();
   });
 
   socket.on('switchRoom', ({ lang, name, avatar }) => {
@@ -128,7 +127,7 @@ io.on('connection', (socket) => {
     };
     currentLang = lang;
     socket.join(lang);
-    broadcast(lang);
+    sendSelf();
   });
 
   socket.on('sit', ({ seatId }) => {
@@ -142,7 +141,7 @@ io.on('connection', (socket) => {
     seat.occupiedBy = currentClientId;
     u.seatId = seatId;
     u.state = 'seated';
-    broadcast(currentLang);
+    sendSelf();
   });
 
   socket.on('startReading', ({ book }) => {
@@ -155,7 +154,7 @@ io.on('connection', (socket) => {
     u.minutes = 0;
     u.state = 'reading';
     if (u.book) room.books.add(u.book);
-    broadcast(currentLang);
+    sendSelf();
   });
 
   socket.on('stopReading', () => {
@@ -164,7 +163,7 @@ io.on('connection', (socket) => {
     const u = room.users[currentClientId];
     if (!u || !u.startedAt) return;
     settleReading(room, u, Date.now());
-    broadcast(currentLang);
+    sendSelf();
   });
 
   socket.on('rename', ({ name }) => {
@@ -172,7 +171,7 @@ io.on('connection', (socket) => {
     const u = rooms[currentLang].users[currentClientId];
     if (!u) return;
     u.name = (name || '').trim() || 'Guest';
-    broadcast(currentLang);
+    sendSelf();
   });
 
   socket.on('disconnect', () => {

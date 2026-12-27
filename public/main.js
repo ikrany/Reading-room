@@ -23,6 +23,76 @@ const UI_TEXT = {
     hall: '语言馆', min: '分钟', noBook: '暂时没有在读的书', reading: '正在读',
     readFor: '已读', needBook: '先输入书名', newNamePrompt: '输入新名字：',
     avatarNames: ['读者 A', '读者 B', '读者 C', '读者 D']
+  },
+  ja: {
+    title: 'オンライン閲覧室に入る', name: '名前', namePh: '例：太郎',
+    lang: '言語ホール', avatar: 'キャラクター選択', enter: '閲覧室に入る',
+    stats: '📊 統計', totalTitle: '累計読書時間', booksTitle: '累積書単',
+    none: 'なし', bookPh: '読んでいる本のタイトル', start: '読書開始',
+    stop: '読書終了', seat: '席を探す', rename: '名前変更', online: 'オンライン',
+    hall: 'ホール', min: '分', noBook: '現在読んでいません', reading: '読書中',
+    readFor: '読了', needBook: '先に書名を入力してください', newNamePrompt: '新しい名前：',
+    avatarNames: ['読者 A', '読者 B', '読者 C', '読者 D']
+  },
+  ko: {
+    title: '온라인 열람실 입장', name: '이름', namePh: '예: 지민',
+    lang: '언어 홀', avatar: '캐릭터 선택', enter: '열람실 들어가기',
+    stats: '📊 통계', totalTitle: '총 독서 시간', booksTitle: '누적 책 목록',
+    none: '없음', bookPh: '읽고 있는 책 제목', start: '독서 시작',
+    stop: '독서 종료', seat: '자리 찾기', rename: '이름 변경', online: '온라인',
+    hall: '홀', min: '분', noBook: '지금 읽고 있지 않음', reading: '읽는 중',
+    readFor: '읽음', needBook: '먼저 책 제목을 입력하세요', newNamePrompt: '새 이름:',
+    avatarNames: ['독자 A', '독자 B', '독자 C', '독자 D']
+  },
+  fr: {
+    title: 'Entrer dans la salle de lecture', name: 'Votre nom', namePh: 'ex. Alex',
+    lang: 'Hall de langue', avatar: 'Choisir un avatar', enter: 'Entrer',
+    stats: '📊 Stats', totalTitle: 'Temps total de lecture', booksTitle: 'Liste des livres',
+    none: 'Aucun', bookPh: 'Livre en cours de lecture', start: 'Commencer',
+    stop: 'Arrêter', seat: 'Trouver une place', rename: 'Renommer', online: 'En ligne',
+    hall: 'Hall', min: 'min', noBook: 'Ne lit pas', reading: 'Lecture',
+    readFor: 'Lu', needBook: 'Entrez un titre', newNamePrompt: 'Nouveau nom :',
+    avatarNames: ['Lecteur A', 'Lecteur B', 'Lecteur C', 'Lecteur D']
+  },
+  de: {
+    title: 'Lesesaal betreten', name: 'Dein Name', namePh: 'z.B. Alex',
+    lang: 'Sprachsaal', avatar: 'Avatar wählen', enter: 'Lesesaal betreten',
+    stats: '📊 Statistik', totalTitle: 'Gesamte Lesezeit', booksTitle: 'Bücherliste',
+    none: 'Keine', bookPh: 'Aktuelles Buch', start: 'Lesen starten',
+    stop: 'Lesen beenden', seat: 'Platz finden', rename: 'Umbenennen', online: 'Online',
+    hall: 'Saal', min: 'Min', noBook: 'Liest gerade nicht', reading: 'Liest',
+    readFor: 'Gelesen', needBook: 'Bitte Buchtitel eingeben', newNamePrompt: 'Neuer Name:',
+    avatarNames: ['Leser A', 'Leser B', 'Leser C', 'Leser D']
+  },
+  es: {
+    title: 'Entrar a la sala de lectura', name: 'Tu nombre', namePh: 'ej. Alex',
+    lang: 'Sala de idioma', avatar: 'Elegir avatar', enter: 'Entrar',
+    stats: '📊 Estadísticas', totalTitle: 'Tiempo total de lectura', booksTitle: 'Lista de libros',
+    none: 'Ninguno', bookPh: 'Libro que estás leyendo', start: 'Empezar a leer',
+    stop: 'Terminar', seat: 'Buscar asiento', rename: 'Cambiar nombre', online: 'En línea',
+    hall: 'Sala', min: 'min', noBook: 'No está leyendo', reading: 'Leyendo',
+    readFor: 'Leído', needBook: 'Introduce un título', newNamePrompt: 'Nuevo nombre:',
+    avatarNames: ['Lector A', 'Lector B', 'Lector C', 'Lector D']
+  },
+  ru: {
+    title: 'Войти в читальный зал', name: 'Ваше имя', namePh: 'напр. Алекс',
+    lang: 'Языковой зал', avatar: 'Выбрать аватар', enter: 'Войти',
+    stats: '📊 Статистика', totalTitle: 'Общее время чтения', booksTitle: 'Список книг',
+    none: 'Нет', bookPh: 'Книга, которую вы читаете', start: 'Начать чтение',
+    stop: 'Закончить', seat: 'Найти место', rename: 'Переименовать', online: 'Онлайн',
+    hall: 'Зал', min: 'мин', noBook: 'Не читает', reading: 'Читает',
+    readFor: 'Прочитано', needBook: 'Введите название книги', newNamePrompt: 'Новое имя:',
+    avatarNames: ['Читатель A', 'Читатель B', 'Читатель C', 'Читатель D']
+  },
+  ar: {
+    title: 'ادخل إلى قاعة القراءة', name: 'اسمك', namePh: 'مثال: أحمد',
+    lang: 'قاعة اللغة', avatar: 'اختر الشخصية', enter: 'دخول',
+    stats: '📊 إحصائيات', totalTitle: 'إجمالي وقت القراءة', booksTitle: 'قائمة الكتب',
+    none: 'لا شيء', bookPh: 'الكتاب الذي تقرأه', start: 'بدء القراءة',
+    stop: 'إنهاء القراءة', seat: 'ابحث عن مقعد', rename: 'تغيير الاسم', online: 'متصل',
+    hall: 'القاعة', min: 'دقيقة', noBook: 'لا يقرأ حالياً', reading: 'يقرأ',
+    readFor: 'قرأ', needBook: 'أدخل اسم الكتاب أولاً', newNamePrompt: 'الاسم الجديد:',
+    avatarNames: ['قارئ أ', 'قارئ ب', 'قارئ ج', 'قارئ د']
   }
 };
 

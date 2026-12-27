@@ -9,7 +9,11 @@ const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-const LANGUAGES = ['en', 'zh', 'ja', 'ko', 'fr', 'de', 'es', 'ru', 'ar'];
+const LANGUAGES = [
+  'en', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ru',
+  'ur', 'de', 'ja', 'vi', 'tr', 'ko', 'it', 'ms', 'th', 'nl',
+  'pl', 'sv', 'no', 'da', 'fi', 'cs', 'he'
+];
 const GRACE_MS = 10 * 60 * 1000;
 
 const rooms = {};
@@ -25,20 +29,11 @@ LANGUAGES.forEach(lang => {
 function roomSnapshot(lang) {
   const r = rooms[lang];
   return {
-    users: Object.values(r.users)
-      .filter(u => !u.offline)
-      .map(u => ({
-        id: u.clientId,
-        name: u.name,
-        avatar: u.avatar,
-        book: u.book,
-        startedAt: u.startedAt,
-        minutes: u.minutes,
-        seatId: u.seatId,
-        x: u.x,
-        z: u.z,
-        state: u.state
-      })),
+    users: Object.values(r.users).filter(u => !u.offline).map(u => ({
+      id: u.clientId, name: u.name, avatar: u.avatar, book: u.book,
+      startedAt: u.startedAt, minutes: u.minutes, seatId: u.seatId,
+      x: u.x, z: u.z, state: u.state
+    })),
     totalMinutes: r.totalMinutes,
     books: Array.from(r.books),
     seats: r.seats
@@ -101,19 +96,9 @@ io.on('connection', (socket) => {
     if (freeSeat) freeSeat.occupiedBy = currentClientId;
 
     room.users[currentClientId] = {
-      clientId: currentClientId,
-      socketId: socket.id,
-      name: name || 'Guest',
-      avatar: avatar || 'reader1',
-      book: '',
-      startedAt: null,
-      minutes: 0,
-      seatId,
-      x: 0,
-      z: 4,
-      state: 'seated',
-      offline: false,
-      _timer: null
+      clientId: currentClientId, socketId: socket.id, name: name || 'Guest',
+      avatar: avatar || 'reader1', book: '', startedAt: null, minutes: 0,
+      seatId, x: 0, z: 4, state: 'seated', offline: false, _timer: null
     };
     socket.join(lang);
     broadcast(lang);
@@ -122,7 +107,6 @@ io.on('connection', (socket) => {
   socket.on('switchRoom', ({ lang, name, avatar }) => {
     if (!rooms[lang]) return;
     if (lang === currentLang) return;
-
     leaveCurrentRoom();
 
     const room = rooms[lang];
@@ -131,21 +115,10 @@ io.on('connection', (socket) => {
     if (freeSeat) freeSeat.occupiedBy = currentClientId;
 
     room.users[currentClientId] = {
-      clientId: currentClientId,
-      socketId: socket.id,
-      name: name || 'Guest',
-      avatar: avatar || 'reader1',
-      book: '',
-      startedAt: null,
-      minutes: 0,
-      seatId,
-      x: 0,
-      z: 4,
-      state: 'seated',
-      offline: false,
-      _timer: null
+      clientId: currentClientId, socketId: socket.id, name: name || 'Guest',
+      avatar: avatar || 'reader1', book: '', startedAt: null, minutes: 0,
+      seatId, x: 0, z: 4, state: 'seated', offline: false, _timer: null
     };
-
     currentLang = lang;
     socket.join(lang);
     broadcast(lang);
@@ -204,10 +177,8 @@ io.on('connection', (socket) => {
     const room = rooms[currentLang];
     const u = room.users[currentClientId];
     if (!u) return;
-
     u.socketId = null;
     u.offline = true;
-
     if (u._timer) clearTimeout(u._timer);
     u._timer = setTimeout(() => {
       const latest = room.users[currentClientId];

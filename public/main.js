@@ -13,7 +13,7 @@ let currentLang = localStorage.getItem('readerLang') || 'en';
 let selectedAvatar = localStorage.getItem('readerAvatar') || 'reader1';
 let latestUsers = [];
 
-const { renderer, scene, camera, controls, seatPositions, avatarDefs } = createRoom();
+const { renderer, scene, camera, controls, seatPositions, avatarDefs, applyHallStyle } = createRoom();
 const userMeshes = new Map();
 
 function getText() { return UI_TEXT[currentLang] || UI_TEXT.en; }
@@ -137,6 +137,7 @@ function applyLanguageUI(lang) {
 document.getElementById('langSelect').addEventListener('change', e => {
   currentLang = e.target.value;
   applyLanguageUI(currentLang);
+  applyHallStyle(currentLang);
 });
 
 document.getElementById('enterBtn').addEventListener('click', () => {
@@ -145,6 +146,7 @@ document.getElementById('enterBtn').addEventListener('click', () => {
   localStorage.setItem('readerName', name);
   localStorage.setItem('readerLang', currentLang);
   localStorage.setItem('readerAvatar', selectedAvatar);
+  applyHallStyle(currentLang);
   socket.emit('join', { lang: currentLang, name, avatar: selectedAvatar, clientId });
   document.getElementById('entryOverlay').classList.add('hidden');
   document.getElementById('controls').style.display = 'flex';
@@ -153,6 +155,7 @@ document.getElementById('enterBtn').addEventListener('click', () => {
 document.getElementById('nameInput').value = localStorage.getItem('readerName') || '';
 document.getElementById('langSelect').value = currentLang;
 applyLanguageUI(currentLang);
+applyHallStyle(currentLang);
 
 document.getElementById('readBtn').addEventListener('click', () => {
   const t = getText();
@@ -215,6 +218,7 @@ statusBox.addEventListener('click', () => {
       currentLang = code;
       localStorage.setItem('readerLang', currentLang);
       applyLanguageUI(currentLang);
+      applyHallStyle(currentLang);
       const name = localStorage.getItem('readerName') || 'Guest';
       socket.emit('switchRoom', { lang: currentLang, name, avatar: selectedAvatar });
     });

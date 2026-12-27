@@ -46,16 +46,34 @@ function roomSnapshot(lang) {
 }
 
 function broadcast(lang) {
+  if (!rooms[lang]) return;
   io.to(lang).emit('room', roomSnapshot(lang));
-}
-
-function findUserBySocket(room, socketId) {
-  return Object.values(room.users).find(u => u.socketId === socketId);
 }
 
 io.on('connection', (socket) => {
   let currentLang = null;
   let currentClientId = null;
+
+  function leaveCurrentRoom() {
+    if (!currentLang) return;
+    const oldRoom = rooms[currentLang];
+    if (!oldRoom) return;
+    const oldUser = oldRoom.users[currentClientId];
+    if (oldUser) {
+      if (oldUser._timer) clearTimeout(oldUser._timer);
+      if (oldUser.startedAt) {
+        const mins = Math.max(1, Math.round((Date.now() - oldUser.startedAt) / 60000));
+        oldRoom.totalMinutes += mins;
+        if (oldUser.book) oldRoom.books.add(oldUser.book);
+      }
+      if (oldUser.seatId !== null && oldRoom.seats[oldUser.seatId]) {
+        oldRoom.seats[oldUser.seatId].occupiedBy = null;
+      }
+      delete oldRoom.users[currentClientId];
+      broadcast(currentLang);
+    }
+    socket.leave(currentLang);
+  }
 
   socket.on('join', ({ lang, name, avatar, clientId }) => {
     if (!rooms[lang]) return;
@@ -97,6 +115,38 @@ io.on('connection', (socket) => {
       offline: false,
       _timer: null
     };
+    socket.join(lang);
+    broadcast(lang);
+  });
+
+  socket.on('switchRoom', ({ lang, name, avatar }) => {
+    if (!rooms[lang]) return;
+    if (lang === currentLang) return;
+
+    leaveCurrentRoom();
+
+    const room = rooms[lang];
+    let freeSeat = room.seats.find(s => !s.occupiedBy);
+    let seatId = freeSeat ? freeSeat.id : null;
+    if (freeSeat) freeSeat.occupiedBy = currentClientId;
+
+    room.users[currentClientId] = {
+      clientId: currentClientId,
+      socketId: socket.id,
+      name: name || 'Guest',
+      avatar: avatar || 'reader1',
+      book: '',
+      startedAt: null,
+      minutes: 0,
+      seatId,
+      x: 0,
+      z: 4,
+      state: 'seated',
+      offline: false,
+      _timer: null
+    };
+
+    currentLang = lang;
     socket.join(lang);
     broadcast(lang);
   });

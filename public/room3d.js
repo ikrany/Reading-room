@@ -1,6 +1,30 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+const HALL_STYLES = {
+  en: { floor: 0x7a5a3c, wall: 0xd8c7a8, rug: 0x3f5a4a, shelf: 0x5e4026, table: 0x6e4a2e, chair: 0x7a5436, lamp: 0xffd27a, ambient: 0xffe8c8, haze: 0x8a7458 },
+  zh: { floor: 0x5c2e24, wall: 0xd9c2a3, rug: 0x7a2420, shelf: 0x3e1f18, table: 0x4a231c, chair: 0x5a2c22, lamp: 0xffb85c, ambient: 0xffe0b8, haze: 0x6e4a36 },
+  ja: { floor: 0xc4ad88, wall: 0xe8dfc8, rug: 0x6b705c, shelf: 0x8a6a44, table: 0x9a7a52, chair: 0x8a6840, lamp: 0xffe4a8, ambient: 0xfff2dc, haze: 0xb8a888 },
+  ko: { floor: 0xb8a080, wall: 0xe6decb, rug: 0x5a6b6a, shelf: 0x7a5a3a, table: 0x8a6a48, chair: 0x7a5c3c, lamp: 0xfff0c8, ambient: 0xfff4e0, haze: 0xa89878 },
+  fr: { floor: 0x9a7a52, wall: 0xe2d4bc, rug: 0x5a3a3a, shelf: 0x6b4a32, table: 0x7a5638, chair: 0x6e4c30, lamp: 0xffd898, ambient: 0xffedd2, haze: 0x9a8464 },
+  de: { floor: 0x5a4636, wall: 0xc8bca8, rug: 0x4a4a3a, shelf: 0x4a3626, table: 0x5a4230, chair: 0x4e3a2a, lamp: 0xffd090, ambient: 0xffe8cc, haze: 0x6e5e4c },
+  es: { floor: 0xa86a42, wall: 0xe6c89a, rug: 0x9a3a2a, shelf: 0x6e3e24, table: 0x7a482c, chair: 0x6a3e26, lamp: 0xffc070, ambient: 0xffdfb0, haze: 0x9e6e4a },
+  ru: { floor: 0x4a3a2e, wall: 0x7a8a6e, rug: 0x3a4a3a, shelf: 0x3a2a1e, table: 0x4e3a2a, chair: 0x443222, lamp: 0xffc878, ambient: 0xffe0b0, haze: 0x5e5442 },
+  ar: { floor: 0xc8a46e, wall: 0xe2c898, rug: 0x8a3a2a, shelf: 0x6e4a28, table: 0x8a6036, chair: 0x7a5430, lamp: 0xffb050, ambient: 0xffe2b0, haze: 0xb08c5a },
+  it: { floor: 0x9e6e4a, wall: 0xead2b0, rug: 0x7a3a2a, shelf: 0x6a4228, table: 0x7a4e30, chair: 0x6e442a, lamp: 0xffc878, ambient: 0xffe6c0, haze: 0x9e7650 },
+  pt: { floor: 0x8e6242, wall: 0xe6d2b2, rug: 0x5a3a4a, shelf: 0x5e3e28, table: 0x6e4a2e, chair: 0x5e3c26, lamp: 0xffd088, ambient: 0xffe9c8, haze: 0x8a6a4c },
+  nl: { floor: 0x8a6a48, wall: 0xdfd2b8, rug: 0x3e5a5a, shelf: 0x5a402a, table: 0x6a4c30, chair: 0x5e422a, lamp: 0xffe0a0, ambient: 0xfff0d8, haze: 0x8e7858 },
+  sv: { floor: 0xc8b290, wall: 0xf0eadc, rug: 0x7a8a9a, shelf: 0x9a7a54, table: 0xb08a60, chair: 0x9e7850, lamp: 0xfff0cc, ambient: 0xfff8e8, haze: 0xc0b098 },
+  no: { floor: 0x9a7e5c, wall: 0xe8e2d4, rug: 0x4a5a6a, shelf: 0x6e5034, table: 0x8a6440, chair: 0x7a5636, lamp: 0xffe8b8, ambient: 0xfff4e0, haze: 0xa89a82 },
+  da: { floor: 0xa88c68, wall: 0xeae2d2, rug: 0x5a6a5a, shelf: 0x7a5a3a, table: 0x946c44, chair: 0x805c3a, lamp: 0xffe0a8, ambient: 0xfff2dc, haze: 0xa89474 },
+  fi: { floor: 0xb89c78, wall: 0xf0ebde, rug: 0x5a6e7a, shelf: 0x8a6a48, table: 0xa67e52, chair: 0x906a42, lamp: 0xfff0c8, ambient: 0xfff8e6, haze: 0xb8aa90 },
+  pl: { floor: 0x7a5e42, wall: 0xdcd0ba, rug: 0x6a3a3a, shelf: 0x54402c, table: 0x644a30, chair: 0x58402a, lamp: 0xffdca0, ambient: 0xffecd0, haze: 0x7e6e58 },
+  cs: { floor: 0x8a6a4a, wall: 0xe2d6be, rug: 0x4a5a4a, shelf: 0x5e462e, table: 0x705032, chair: 0x62462c, lamp: 0xffe0a0, ambient: 0xfff0d4, haze: 0x8e7a5e },
+  he: { floor: 0xc0a272, wall: 0xe8d8b8, rug: 0x5a5a7a, shelf: 0x7a5a36, table: 0x967044, chair: 0x84603a, lamp: 0xffd890, ambient: 0xffedc8, haze: 0xac9068 },
+  hi: { floor: 0xa86e46, wall: 0xe6cc9e, rug: 0x9a4a2a, shelf: 0x6e3e22, table: 0x7e4a28, chair: 0x6e4022, lamp: 0xffbc64, ambient: 0xffe0ac, haze: 0x9e724a },
+  tr: { floor: 0xa47a52, wall: 0xe6d2ae, rug: 0x7a2e2a, shelf: 0x624226, table: 0x74502e, chair: 0x644226, lamp: 0xffc474, ambient: 0xffe4b8, haze: 0x9a7852 }
+};
+
 export function createRoom() {
   const canvas = document.getElementById('scene');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -21,8 +45,10 @@ export function createRoom() {
   controls.minDistance = 5;
   controls.maxDistance = 28;
 
-  scene.add(new THREE.AmbientLight(0xfff1dc, 1.05));
-  scene.add(new THREE.HemisphereLight(0xfff8e8, 0x6a5030, 1.0));
+  const ambient = new THREE.AmbientLight(0xfff1dc, 1.05);
+  scene.add(ambient);
+  const hemi = new THREE.HemisphereLight(0xfff8e8, 0x6a5030, 1.0);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffe4b8, 1.8);
   key.position.set(9, 18, 12);
   key.castShadow = true;
@@ -31,10 +57,12 @@ export function createRoom() {
   key.shadow.camera.top = 18; key.shadow.camera.bottom = -18;
   scene.add(key);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 26), new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.8 }));
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.8 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 26), floorMat);
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(14, 7), new THREE.MeshStandardMaterial({ color: 0x8a4a36, roughness: 0.95 }));
+  const rugMat = new THREE.MeshStandardMaterial({ color: 0x8a4a36, roughness: 0.95 });
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(14, 7), rugMat);
   rug.rotation.x = -Math.PI / 2; rug.position.y = 0.01; scene.add(rug);
 
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xb08a60, roughness: 0.9 });
@@ -44,16 +72,18 @@ export function createRoom() {
 
   const bookColors = [0xb04a3a, 0x4e7a5b, 0x4b6d9b, 0xb08a3f, 0x8b4f7a, 0xc06a4a, 0x5a8a7a];
   const shelfMat = new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 0.8 });
+  const shelfBooks = [];
   for (let i = 0; i < 6; i++) {
     const shelf = new THREE.Group();
     const frame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 4.8, 0.6), shelfMat);
     frame.position.y = 2.4; frame.castShadow = true; shelf.add(frame);
     for (let row = 0; row < 4; row++) {
       for (let col = 0; col < 9; col++) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.6 + Math.random() * 0.2, 0.35),
-          new THREE.MeshStandardMaterial({ color: bookColors[(row + col + i) % bookColors.length], roughness: 0.7 }));
+        const bookMat = new THREE.MeshStandardMaterial({ color: bookColors[(row + col + i) % bookColors.length], roughness: 0.7 });
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.6 + Math.random() * 0.2, 0.35), bookMat);
         b.position.set(-1.55 + col * 0.37, 0.65 + row * 1.0, 0.36);
         shelf.add(b);
+        shelfBooks.push(bookMat);
       }
     }
     shelf.position.set(-12.5 + i * 5, 0, -12.3);
@@ -68,17 +98,22 @@ export function createRoom() {
     frame.position.set(x, 4.4, -12.9); scene.add(frame);
   });
 
+  const pendantMats = [];
+  const pendantLights = [];
   [-6, 0, 6].forEach(x => {
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0xffe8b8, emissive: 0xffd080, emissiveIntensity: 1.3 }));
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffe8b8, emissive: 0xffd080, emissiveIntensity: 1.3 });
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), mat);
     lamp.position.set(x, 6.4, -2); scene.add(lamp);
+    pendantMats.push(mat);
     const pl = new THREE.PointLight(0xffd898, 1.5, 15, 2);
     pl.position.set(x, 6.2, -2); scene.add(pl);
+    pendantLights.push(pl);
   });
 
   const tableMat = new THREE.MeshStandardMaterial({ color: 0x8a603a, roughness: 0.7 });
   const chairMat = new THREE.MeshStandardMaterial({ color: 0x9a7248, roughness: 0.75 });
   const lampShadeMat = new THREE.MeshStandardMaterial({ color: 0x3a8a60, roughness: 0.4, emissive: 0x1a5d3a, emissiveIntensity: 0.6 });
+  const deskLights = [];
 
   const seatPositions = [];
   for (let r = 0; r < 4; r++) {
@@ -108,6 +143,7 @@ export function createRoom() {
         shade.position.set(x + 1.25, 1.54, z); scene.add(shade);
         const pl = new THREE.PointLight(0xffd080, 1.4, 6, 2);
         pl.position.set(x + 1.25, 1.5, z); scene.add(pl);
+        deskLights.push(pl);
       }
     }
   }
@@ -119,7 +155,25 @@ export function createRoom() {
     reader4: { top: 0x9b3a3a, bottom: 0x2a1c1c, hair: 0x5a3a20, skin: 0xe6b888 }
   };
 
-  return { renderer, scene, camera, controls, seatPositions, avatarDefs };
+  function applyHallStyle(lang) {
+    const s = HALL_STYLES[lang] || HALL_STYLES.en;
+    floorMat.color.setHex(s.floor);
+    wallMat.color.setHex(s.wall);
+    rugMat.color.setHex(s.rug);
+    shelfMat.color.setHex(s.shelf);
+    tableMat.color.setHex(s.table);
+    chairMat.color.setHex(s.chair);
+    ambient.color.setHex(s.ambient);
+    scene.background.setHex(s.haze);
+    scene.fog.color.setHex(s.haze);
+    pendantLights.forEach(l => { l.color.setHex(s.lamp); });
+    pendantMats.forEach(m => { m.emissive.setHex(s.lamp); });
+    deskLights.forEach(l => { l.color.setHex(s.lamp); });
+    const shadeEmissive = new THREE.Color(s.lamp).multiplyScalar(0.55);
+    lampShadeMat.emissive.copy(shadeEmissive);
+  }
+
+  return { renderer, scene, camera, controls, seatPositions, avatarDefs, applyHallStyle };
 }
 
 export function makeLabelSprite(THREE, text) {

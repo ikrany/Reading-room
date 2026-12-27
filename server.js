@@ -14,7 +14,8 @@ const LANGUAGES = [
   'ur', 'de', 'ja', 'vi', 'tr', 'ko', 'it', 'ms', 'th', 'nl',
   'pl', 'sv', 'no', 'da', 'fi', 'cs', 'he'
 ];
-const GRACE_MS = 10 * 60 * 1000;
+
+const OFFLINE_END_MS = 2 * 60 * 60 * 1000;
 
 const rooms = {};
 LANGUAGES.forEach(lang => {
@@ -45,6 +46,15 @@ function broadcast(lang) {
   io.to(lang).emit('room', roomSnapshot(lang));
 }
 
+function settleReading(room, u, endTime) {
+  if (!u || !u.startedAt) return;
+  const mins = Math.max(1, Math.round((endTime - u.startedAt) / 60000));
+  u.minutes = mins;
+  u.startedAt = null;
+  u.state = 'seated';
+  room.totalMinutes += mins;
+}
+
 io.on('connection', (socket) => {
   let currentLang = null;
   let currentClientId = null;
@@ -56,11 +66,7 @@ io.on('connection', (socket) => {
     const oldUser = oldRoom.users[currentClientId];
     if (oldUser) {
       if (oldUser._timer) clearTimeout(oldUser._timer);
-      if (oldUser.startedAt) {
-        const mins = Math.max(1, Math.round((Date.now() - oldUser.startedAt) / 60000));
-        oldRoom.totalMinutes += mins;
-        if (oldUser.book) oldRoom.books.add(oldUser.book);
-      }
+      settleReading(oldRoom, oldUser, Date.now());
       if (oldUser.seatId !== null && oldRoom.seats[oldUser.seatId]) {
         oldRoom.seats[oldUser.seatId].occupiedBy = null;
       }
@@ -79,6 +85,7 @@ io.on('connection', (socket) => {
     const existing = room.users[currentClientId];
     if (existing) {
       if (existing._timer) clearTimeout(existing._timer);
+      existing._timer = null;
       existing.socketId = socket.id;
       existing.offline = false;
       existing.name = name || existing.name || 'Guest';
@@ -156,11 +163,7 @@ io.on('connection', (socket) => {
     const room = rooms[currentLang];
     const u = room.users[currentClientId];
     if (!u || !u.startedAt) return;
-    const mins = Math.max(1, Math.round((Date.now() - u.startedAt) / 60000));
-    u.minutes = mins;
-    u.startedAt = null;
-    u.state = 'seated';
-    room.totalMinutes += mins;
+    settleReading(room, u, Date.now());
     broadcast(currentLang);
   });
 
@@ -177,23 +180,19 @@ io.on('connection', (socket) => {
     const room = rooms[currentLang];
     const u = room.users[currentClientId];
     if (!u) return;
+
     u.socketId = null;
     u.offline = true;
+
     if (u._timer) clearTimeout(u._timer);
     u._timer = setTimeout(() => {
       const latest = room.users[currentClientId];
       if (latest && latest.offline) {
         if (latest.startedAt) {
-          const mins = Math.max(1, Math.round((Date.now() - latest.startedAt) / 60000));
-          room.totalMinutes += mins;
+          settleReading(room, latest, Date.now());
         }
-        if (latest.seatId !== null && room.seats[latest.seatId]) {
-          room.seats[latest.seatId].occupiedBy = null;
-        }
-        delete room.users[currentClientId];
-        broadcast(currentLang);
       }
-    }, GRACE_MS);
+    }, OFFLINE_END_MS);
   });
 });
 

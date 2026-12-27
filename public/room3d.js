@@ -97,14 +97,6 @@ export function createRoom() {
     shelves.add(shelf);
   });
 
-  const windowMat = new THREE.MeshStandardMaterial({ color:0xfff5dc, emissive:0xffe8b8, emissiveIntensity:1.0 });
-  [-13, 13].forEach(x => {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.4), windowMat);
-    win.position.set(x, 4.4, -12.8); scene.add(win);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.8, 0.15), shelfMat);
-    frame.position.set(x, 4.4, -12.9); scene.add(frame);
-  });
-
   const tableMat = new THREE.MeshStandardMaterial({ color:0x8a603a, roughness:0.7 });
   const chairMat = new THREE.MeshStandardMaterial({ color:0x9a7248, roughness:0.75 });
   const lampShadeMat = new THREE.MeshStandardMaterial({ color:0x3a8a60, roughness:0.4, emissive:0x1a5d3a, emissiveIntensity:0.6 });
